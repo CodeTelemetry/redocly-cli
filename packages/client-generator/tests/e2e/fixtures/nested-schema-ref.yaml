@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: Cafe Receipts
+  version: 1.0.0
+servers:
+  - url: http://localhost:3117
+paths:
+  /receipts/{receiptId}:
+    get:
+      operationId: getReceipt
+      summary: Get a receipt.
+      parameters:
+        - name: receiptId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The receipt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        customer:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+    Receipt:
+      type: object
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+        customer: { $ref: '#/components/schemas/Order/properties/customer' }

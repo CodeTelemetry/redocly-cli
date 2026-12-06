@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Cafe Nodes
+  version: 1.0.0
+servers:
+  - url: http://localhost:3118
+paths:
+  /nodes:
+    get:
+      operationId: getNode
+      summary: Get a node.
+      responses:
+        '200':
+          description: The node.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        next: { $ref: '#/components/schemas/Node/properties/next' }
