@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Cafe menu (discriminated unions)
+  version: 1.0.0
+paths:
+  /menu:
+    get:
+      operationId: listMenu
+      responses:
+        '200':
+          description: The menu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuItem'
+components:
+  schemas:
+    MenuBase:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+    Beverage:
+      allOf:
+        - $ref: '#/components/schemas/MenuBase'
+        - type: object
+          required: [category, size]
+          properties:
+            category:
+              type: string
+              enum: [beverage, drink]
+            size:
+              type: string
+              enum: [small, large]
+    Dessert:
+      allOf:
+        - $ref: '#/components/schemas/MenuBase'
+        - type: object
+          required: [category, sugarFree]
+          properties:
+            category:
+              const: dessert
+            sugarFree:
+              type: boolean
+    Snack:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+          enum: [snack]
+    # Eligible: oneOf, mapping covers exactly the members, every member pins `category`.
+    MenuItem:
+      oneOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Dessert'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+          drink: '#/components/schemas/Beverage'
+          dessert: '#/components/schemas/Dessert'
+    # Eligible: the same union through anyOf.
+    AnyMenuItem:
+      anyOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Dessert'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+          drink: '#/components/schemas/Beverage'
+          dessert: '#/components/schemas/Dessert'
+    # Fallback: the mapping misses the Dessert member.
+    PartialMapping:
+      oneOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Dessert'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+    # Fallback: `cake` is not a value Dessert pins `category` to.
+    MismatchedMapping:
+      oneOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Dessert'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+          cake: '#/components/schemas/Dessert'
+    # Fallback: Snack leaves `category` optional.
+    OptionalDiscriminator:
+      oneOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Snack'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+          snack: '#/components/schemas/Snack'

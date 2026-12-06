@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Cafe menu (subset discriminator mapping)
+  version: 1.0.0
+paths:
+  /menu:
+    get:
+      operationId: listMenu
+      responses:
+        '200':
+          description: The menu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuItem'
+components:
+  schemas:
+    MenuBase:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+    Beverage:
+      allOf:
+        - $ref: '#/components/schemas/MenuBase'
+        - type: object
+          required: [category, size]
+          properties:
+            category:
+              type: string
+              enum: [beverage, drink]
+            size:
+              type: string
+              enum: [small, large]
+    Dessert:
+      allOf:
+        - $ref: '#/components/schemas/MenuBase'
+        - type: object
+          required: [category, sugarFree]
+          properties:
+            category:
+              const: dessert
+            sugarFree:
+              type: boolean
+    # The mapping names only `beverage`, a subset of the values Beverage pins `category` to.
+    MenuItem:
+      oneOf:
+        - $ref: '#/components/schemas/Beverage'
+        - $ref: '#/components/schemas/Dessert'
+      discriminator:
+        propertyName: category
+        mapping:
+          beverage: '#/components/schemas/Beverage'
+          dessert: '#/components/schemas/Dessert'
