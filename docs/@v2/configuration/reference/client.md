@@ -78,8 +78,10 @@ For each operation, the precedence is `operations[id]`, then `x-redoclyPaginatio
 
 ### Configure defaults with a per-API override
 
-An API with its own `client` block uses that block instead of the top-level block.
-The top-level block applies to APIs without their own block.
+An API's own `client` block overrides the top-level block key by key.
+Keys that the API block does not set keep their top-level values.
+A key that the API block sets replaces the top-level value as a whole, so a `pagination` or `generators` value is not combined with the top-level one.
+The top-level block applies as is to APIs without their own block.
 A file-path invocation that matches no `apis:` entry uses the top-level `client`.
 CLI flags override the resolved configuration.
 
@@ -92,7 +94,7 @@ apis:
   cafe:
     root: ./openapi.yaml
     clientOutput: ./src/api/client.ts
-    client: # replaces the top-level block for this API
+    client: # overrides these keys of the top-level block for this API
       generators:
         - typescript
         - zod

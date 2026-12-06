@@ -215,6 +215,47 @@ describe('Config.forAlias', () => {
   it('should handle wrong alias - return the same governance config, empty features', () => {
     expect(testConfig.forAlias('wrong-alias')).toEqual(testConfig);
   });
+  it('should merge an api client block over the top-level one key by key', async () => {
+    const config = await createConfig({
+      client: {
+        outputMode: 'split',
+        generators: ['typescript', 'zod'],
+        pagination: {
+          style: 'cursor',
+          cursorParam: 'cursor',
+          nextCursor: '/next',
+          items: '/items',
+        },
+      },
+      apis: {
+        orders: {
+          root: 'orders.yaml',
+          client: {
+            telemetry: 'on',
+            pagination: { style: 'page', offsetParam: 'page', items: '/data' },
+          },
+        },
+        users: { root: 'users.yaml', client: { generators: ['typescript'] } },
+      },
+    });
+
+    expect(config.forAlias('orders').resolvedConfig.client).toEqual({
+      outputMode: 'split',
+      generators: ['typescript', 'zod'],
+      pagination: { style: 'page', offsetParam: 'page', items: '/data' },
+      telemetry: 'on',
+    });
+    expect(config.forAlias('users').resolvedConfig.client).toEqual({
+      outputMode: 'split',
+      generators: ['typescript'],
+      pagination: { style: 'cursor', cursorParam: 'cursor', nextCursor: '/next', items: '/items' },
+    });
+    expect(config.resolvedConfig.client).toEqual({
+      outputMode: 'split',
+      generators: ['typescript', 'zod'],
+      pagination: { style: 'cursor', cursorParam: 'cursor', nextCursor: '/next', items: '/items' },
+    });
+  });
 });
 
 describe('Config.extendTypes', () => {

@@ -308,8 +308,8 @@ function wireDependency(
 
 /**
  * The config has no top-level `generators:` list — add one, unless an api's own `client`
- * block would replace it wholesale (`forAlias`); then the caller prints the snippet and
- * the user picks the block.
+ * block sets `generators` and so overrides it (`forAlias`); then the caller prints the
+ * snippet and the user picks the block.
  */
 function insertGeneratorsList(
   configPath: string,
@@ -320,7 +320,11 @@ function insertGeneratorsList(
 ): boolean {
   const parsed = parseYaml(source);
   const apis = isPlainObject(parsed) && isPlainObject(parsed.apis) ? parsed.apis : {};
-  if (Object.values(apis).some((api) => isPlainObject(api) && isPlainObject(api.client))) {
+  if (
+    Object.values(apis).some(
+      (api) => isPlainObject(api) && isPlainObject(api.client) && 'generators' in api.client
+    )
+  ) {
     return false;
   }
   if (clientLine === -1) {

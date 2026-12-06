@@ -144,9 +144,9 @@ describe('wireConfig', () => {
     expect(wire(wired)).toBe(wired);
   });
 
-  it('prints the snippet instead when an api has its own client block', () => {
-    // `forAlias` replaces the top-level `client` with the api's block wholesale, so
-    // inserting top-level keys would report "wired" while generation ignores them.
+  it('prints the snippet instead when an api client block sets its own generators', () => {
+    // `forAlias` lets the api's `generators` override the top-level list, so inserting
+    // a top-level list would report "wired" while generation ignores it.
     const dir = mkdtempSync(join(tmpdir(), 'redocly-wire-config-'));
     const configPath = join(dir, 'redocly.yaml');
     writeFileSync(
@@ -156,7 +156,8 @@ describe('wireConfig', () => {
           cafe:
             root: ./openapi.yaml
             client:
-              argsStyle: grouped
+              generators:
+                - typescript
       `,
       'utf-8'
     );
@@ -165,6 +166,31 @@ describe('wireConfig', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('adds a top-level list when the api client blocks inherit generators', () => {
+    expect(
+      wire(
+        outdent`
+        apis:
+          cafe:
+            root: ./openapi.yaml
+            client:
+              argsStyle: grouped
+      ` + '\n'
+      )
+    ).toBe(
+      outdent`
+        apis:
+          cafe:
+            root: ./openapi.yaml
+            client:
+              argsStyle: grouped
+        client:
+          generators:
+            - ./generators/php/index.ts
+      ` + '\n'
+    );
   });
 
   it('appends a client block when the config has none', () => {

@@ -183,6 +183,10 @@ export class Config {
 
     const { apis, ...rest } = this.resolvedConfig;
     const { root: _root, output: _output, ...aliasConfig } = apis[alias];
+    // An api's `client` block overrides the top-level one key by key.
+    if (isPlainObject(rest.client) && isPlainObject(aliasConfig.client)) {
+      aliasConfig.client = { ...rest.client, ...aliasConfig.client };
+    }
     return new Config(
       { ...rest, ...aliasConfig },
       {

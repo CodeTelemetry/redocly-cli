@@ -193,8 +193,7 @@ const cases: ConfigCase[] = [
     contains: [{ file: 'out.ts', text: 'serverUrl: "/v1"' }],
   },
   {
-    // An api with its own `client` uses that block as a whole: default throw mode, no zod module.
-    name: 'a per-api client block replaces the top-level one (no field-by-field merging)',
+    name: 'a per-api client block inherits the top-level keys it does not set',
     config: outdent`
       client:
         generators: [typescript, zod]
@@ -208,9 +207,61 @@ const cases: ConfigCase[] = [
     `,
     args: ['cafe'],
     status: 0,
-    contains: [{ file: 'out.ts', text: 'argsStyle: "flat"' }],
-    notContains: [{ file: 'out.ts', text: 'errorMode: "result"' }],
-    missingFiles: ['out.zod.ts'],
+    files: ['out.zod.ts'],
+    contains: [
+      { file: 'out.ts', text: 'argsStyle: "flat"' },
+      { file: 'out.ts', text: 'errorMode: "result"' },
+    ],
+  },
+  {
+    // `users` sets its own serverUrl; `orders` must not see it and keeps the top-level one.
+    name: 'a per-api client key overrides the top-level one for that api only',
+    config: outdent`
+      client:
+        generators: [typescript]
+        serverUrl: https://top-level.example.com
+        errorMode: result
+      apis:
+        users:
+          root: ./openapi.yaml
+          clientOutput: ./users.ts
+          client:
+            serverUrl: https://users.example.com
+        orders:
+          root: ./openapi.yaml
+          clientOutput: ./orders.ts
+          client:
+            argsStyle: flat
+    `,
+    args: [],
+    status: 0,
+    contains: [
+      { file: 'users.ts', text: 'serverUrl: "https://users.example.com"' },
+      { file: 'users.ts', text: 'errorMode: "result"' },
+      { file: 'orders.ts', text: 'serverUrl: "https://top-level.example.com"' },
+      { file: 'orders.ts', text: 'errorMode: "result"' },
+    ],
+    notContains: [{ file: 'users.ts', text: 'argsStyle: "flat"' }],
+  },
+  {
+    name: 'a CLI flag overrides the merged client block and keeps the inherited keys',
+    config: outdent`
+      client:
+        generators: [typescript]
+        errorMode: result
+      apis:
+        cafe:
+          root: ./openapi.yaml
+          clientOutput: ./out.ts
+          client:
+            serverUrl: https://per-api.example.com
+    `,
+    args: ['cafe', '--server-url', 'https://flag.example.com'],
+    status: 0,
+    contains: [
+      { file: 'out.ts', text: 'serverUrl: "https://flag.example.com"' },
+      { file: 'out.ts', text: 'errorMode: "result"' },
+    ],
   },
   {
     name: 'a per-api block drives split output and extra generators',
