@@ -1,0 +1,37 @@
+arazzo: 1.0.1
+info:
+  title: Grader pilot overlay for PR 3535 - workflow input formats
+  description: Based on the Redocly Cafe API example
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: cafe-api
+    type: openapi
+    url: https://cafe.redocly.com/_bundle/openapi/cafe.yaml
+
+workflows:
+  - workflowId: search-menu
+    inputs:
+      type: object
+      required: [search]
+      properties:
+        search:
+          type: string
+        startDate:
+          type: string
+          format: date
+        limit:
+          type: integer
+          format: int32
+        callbackUrl:
+          type: string
+          format: url
+    steps:
+      - stepId: search-menu-items
+        operationId: cafe-api.listMenuItems
+        parameters:
+          - in: query
+            name: search
+            value: $inputs.search
+        successCriteria:
+          - condition: $statusCode == 200
