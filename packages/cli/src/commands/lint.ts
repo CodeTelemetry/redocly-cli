@@ -43,7 +43,8 @@ export async function handleLint({
 
   const totals: Totals = { errors: 0, warnings: 0, ignored: 0 };
   let totalIgnored = 0;
-  const isAggregatedXmlFormat = argv.format === 'checkstyle' || argv.format === 'junit';
+  const isAggregatedFormat =
+    argv.format === 'checkstyle' || argv.format === 'junit' || argv.format === 'sarif';
   const aggregatedResults: Awaited<ReturnType<typeof lint>> = [];
 
   // TODO: use shared externalRef resolver, blocked by preprocessors now as they can mutate documents
@@ -91,7 +92,7 @@ export async function handleLint({
           config.addIgnore(m);
           totalIgnored++;
         }
-      } else if (isAggregatedXmlFormat) {
+      } else if (isAggregatedFormat) {
         aggregatedResults.push(...results);
       } else {
         formatProblems(results, {
@@ -110,7 +111,7 @@ export async function handleLint({
     }
   }
 
-  if (isAggregatedXmlFormat && !argv['generate-ignore-file']) {
+  if (isAggregatedFormat && !argv['generate-ignore-file']) {
     formatProblems(aggregatedResults, {
       format: argv.format,
       maxProblems: argv['max-problems'],

@@ -235,21 +235,24 @@ describe('handleLint', () => {
       );
     });
 
-    it('should aggregate problems from multiple APIs into a single formatProblems call for junit', async () => {
-      vi.mocked(lint)
-        .mockResolvedValueOnce(['problem-a'] as any)
-        .mockResolvedValueOnce(['problem-b'] as any);
-      await commandWrapper(handleLint)({
-        ...argvMock,
-        apis: ['a.yaml', 'b.yaml'],
-        format: 'junit',
-      });
-      expect(formatProblems).toHaveBeenCalledTimes(1);
-      expect(formatProblems).toHaveBeenCalledWith(
-        ['problem-a', 'problem-b'],
-        expect.objectContaining({ format: 'junit' })
-      );
-    });
+    it.each(['junit', 'sarif'] as const)(
+      'should aggregate problems from multiple APIs into a single formatProblems call for %s',
+      async (format) => {
+        vi.mocked(lint)
+          .mockResolvedValueOnce(['problem-a'] as any)
+          .mockResolvedValueOnce(['problem-b'] as any);
+        await commandWrapper(handleLint)({
+          ...argvMock,
+          apis: ['a.yaml', 'b.yaml'],
+          format,
+        });
+        expect(formatProblems).toHaveBeenCalledTimes(1);
+        expect(formatProblems).toHaveBeenCalledWith(
+          ['problem-a', 'problem-b'],
+          expect.objectContaining({ format })
+        );
+      }
+    );
 
     it('should catch error in handleError if something fails', async () => {
       vi.mocked(lint).mockRejectedValueOnce('error');

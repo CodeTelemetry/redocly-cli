@@ -35,7 +35,7 @@ redocly lint [--generate-ignore-file] [--help]
 | apis                   | [string] | Array of API or Arazzo description filenames that need to be linted. See [the API section](#specify-api) for more options.                                                                                  |
 | --config               | string   | Specify path to the [configuration file](#use-custom-configuration-file).                                                                                                                                   |
 | --extends              | [string] | [Extend a specific configuration](#extend-configuration) (defaults or config file settings). Built-in rulesets are: `spec`, `minimal`, `recommended`, `recommended-strict`. Default value is `recommended`. |
-| --format               | string   | Format for the output.<br />**Possible values:** `codeframe`, `stylish`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `markdown`, `summary`, `junit`. Default value is `codeframe`.               |
+| --format               | string   | Format for the output.<br />**Possible values:** `codeframe`, `stylish`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `markdown`, `summary`, `junit`, `sarif`. Default value is `codeframe`.      |
 | --generate-ignore-file | boolean  | [Generate ignore file](#generate-ignore-file).                                                                                                                                                              |
 | --help                 | boolean  | Show help.                                                                                                                                                                                                  |
 | --lint-config          | string   | Specify the severity level for the configuration file. <br/> **Possible values:** `warn`, `error`, `off`. Default value is `warn`.                                                                          |
@@ -136,6 +136,7 @@ However, if you have a configuration file, but it doesn't include any rules or e
 
 The standard `codeframe` output format works well in most situations, but `redocly` can also produce output to integrate with other tools.
 When multiple APIs are linted in a single command, the `checkstyle` and `junit` formats each produce a single combined XML document, with one `<file>` (checkstyle) or `<testsuite>` (junit) element per API.
+The `sarif` format produces a single JSON document with the problems of all APIs.
 
 #### Codeframe (default)
 
@@ -342,6 +343,71 @@ Message: Operation object should contain `operationId` field.</failure>
 ```
 
 A valid (empty) report is produced even when no problems are found, so passing runs still populate the CI test results.
+
+#### SARIF
+
+```bash
+redocly lint --format=sarif > redocly.sarif
+```
+
+The `lint` command supports the SARIF 2.1.0 report format.
+CI/CD tools such as GitHub code scanning and Azure DevOps load SARIF reports and show the problems to the user.
+
+```json
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "redocly lint",
+          "informationUri": "https://redocly.com/docs/cli/commands/lint",
+          "version": "2.98.0",
+          "rules": [
+            {
+              "id": "struct"
+            }
+          ]
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "struct",
+          "level": "error",
+          "message": {
+            "text": "Property `operationIds` is not expected here.\n\nDid you mean: operationId?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "museum-with-errors.yaml"
+                },
+                "region": {
+                  "startLine": 17,
+                  "startColumn": 7,
+                  "endLine": 17,
+                  "endColumn": 19
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+File paths are relative to the folder where you run the command.
+GitHub code scanning reads them from the root of the repository, so run the command there.
+
+The command exits with code 1 when it finds errors.
+Make sure that the step that uploads the report also runs after a failed step.
+
+When the command finds no problems, it still writes a valid report without results, so the tool can close the problems that you fixed.
 
 #### GitHub Actions
 

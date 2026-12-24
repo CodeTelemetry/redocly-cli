@@ -88,7 +88,7 @@ Get a report in **Markdown format** with the following command:
 redocly lint --format=markdown overlay/museum-api.overlay.yaml
 ```
 
-Choose your preferred output format from `codeframe`, `stylish`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `markdown`, or `summary`.
+Choose your preferred output format from `codeframe`, `stylish`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `markdown`, `summary`, `junit`, or `sarif`.
 The [lint command page](../commands/lint.md) has full details of the command's options.
 
 ## Add Overlay linting to GitHub Actions
