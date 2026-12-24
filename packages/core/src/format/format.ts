@@ -1,8 +1,9 @@
 import * as path from 'node:path';
+import * as url from 'node:url';
 
 import { env, isBrowser } from '../env.js';
 import { colorize, logger } from '../logger.js';
-import { isAbsoluteUrl } from '../ref-utils.js';
+import { isAbsoluteUrl, isFileUrl } from '../ref-utils.js';
 import type {
   NormalizedProblem,
   ProblemSeverity,
@@ -56,7 +57,8 @@ export type OutputFormat =
   | 'summary'
   | 'github-actions'
   | 'markdown'
-  | 'junit';
+  | 'junit'
+  | 'sarif';
 
 export function getTotals(problems: (NormalizedProblem & { ignored?: boolean })[]): Totals {
   let errors = 0;
@@ -108,7 +110,7 @@ export function formatProblems(
     .sort((a, b) => severityToNumber(a.severity) - severityToNumber(b.severity))
     .slice(0, maxProblems);
 
-  if (!totalProblems && format !== 'json' && format !== 'junit') return;
+  if (!totalProblems && format !== 'json' && format !== 'junit' && format !== 'sarif') return;
 
   switch (format) {
     case 'json':
@@ -219,6 +221,9 @@ export function formatProblems(
       logger.output(`</testsuites>\n`);
       break;
     }
+    case 'sarif':
+      outputSarif();
+      break;
     case 'codeclimate':
       outputForCodeClimate();
       break;
@@ -299,6 +304,72 @@ export function formatProblems(
       }),
     };
     logger.output(JSON.stringify(resultObject, null, 2));
+  }
+
+  function outputSarif() {
+    const rules = new Map<string, { id: string; helpUri?: string }>();
+    for (const { ruleId, reference } of problems) {
+      rules.set(ruleId, { id: ruleId, helpUri: rules.get(ruleId)?.helpUri ?? reference });
+    }
+
+    const sarifLog = {
+      $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+      version: '2.1.0',
+      runs: [
+        {
+          tool: {
+            driver: {
+              name: 'redocly lint',
+              informationUri: 'https://redocly.com/docs/cli/commands/lint',
+              version,
+              rules: Array.from(rules.values()),
+            },
+          },
+          columnKind: 'utf16CodeUnits',
+          results: problems.map((problem) => {
+            const suggest = problem.suggest.slice(0, MAX_SUGGEST).join(', ');
+            return {
+              ruleId: problem.ruleId,
+              level: problem.severity === 'warn' ? 'warning' : 'error',
+              message: { text: problem.message + (suggest && `\n\nDid you mean: ${suggest}?`) },
+              // SARIF allows several locations only when the user has to change every one of them.
+              locations: [{ physicalLocation: getSarifPhysicalLocation(problem.location[0]) }],
+              relatedLocations: problem.from && [
+                {
+                  physicalLocation: getSarifPhysicalLocation(problem.from),
+                  message: { text: 'Referenced from here.' },
+                },
+              ],
+            };
+          }),
+        },
+      ],
+    };
+    logger.output(`${JSON.stringify(sarifLog, null, 2)}\n`);
+  }
+
+  function getSarifPhysicalLocation(location: LocationObject) {
+    const { source, start, end } = getLineColLocation(location);
+    const { absoluteRef } = source;
+    const ref = isFileUrl(absoluteRef) ? url.fileURLToPath(absoluteRef) : absoluteRef;
+
+    return {
+      artifactLocation: {
+        uri: isAbsoluteUrl(ref)
+          ? new URL(ref).href
+          : path.relative(cwd, ref).split(path.sep).map(encodeURIComponent).join('/'),
+      },
+      // The line is `NaN` when the YAML parser does not say where the error is.
+      region:
+        start.line > 0
+          ? {
+              startLine: start.line,
+              startColumn: start.col,
+              endLine: end?.line,
+              endColumn: end?.col,
+            }
+          : undefined,
+    };
   }
 
   function getBgColor(problem: NormalizedProblem) {

@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { outdent } from 'outdent';
 
 import { formatProblems, getTotals } from '../format/format.js';
@@ -531,5 +533,223 @@ describe('format', () => {
       </testsuites>
       "
     `);
+  });
+
+  it('should format a problem on a key in sarif format', () => {
+    const problems: NormalizedProblem[] = [
+      {
+        ruleId: 'struct',
+        message: 'Property `licence` is not expected here.',
+        severity: 'error',
+        reference: 'https://redocly.com/docs/cli/rules/common/struct',
+        location: [
+          {
+            reportOnKey: true,
+            pointer: '#/licence',
+            source: new Source(
+              'info.yaml',
+              outdent`
+                title: Redocly Cafe
+                licence:
+                  name: MIT
+              `
+            ),
+          },
+        ],
+        from: {
+          pointer: '#/info/$ref',
+          source: new Source(
+            'openapi.yaml',
+            outdent`
+              openapi: 3.2.0
+              info:
+                $ref: info.yaml
+            `
+          ),
+        },
+        suggest: ['license', 'title'],
+      },
+    ];
+
+    formatProblems(problems, {
+      format: 'sarif',
+      version: '1.0.0',
+      totals: getTotals(problems),
+    });
+
+    expect(output).toMatchInlineSnapshot(`
+      "{
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+          {
+            "tool": {
+              "driver": {
+                "name": "redocly lint",
+                "informationUri": "https://redocly.com/docs/cli/commands/lint",
+                "version": "1.0.0",
+                "rules": [
+                  {
+                    "id": "struct",
+                    "helpUri": "https://redocly.com/docs/cli/rules/common/struct"
+                  }
+                ]
+              }
+            },
+            "columnKind": "utf16CodeUnits",
+            "results": [
+              {
+                "ruleId": "struct",
+                "level": "error",
+                "message": {
+                  "text": "Property \`licence\` is not expected here.\\n\\nDid you mean: license, title?"
+                },
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "info.yaml"
+                      },
+                      "region": {
+                        "startLine": 2,
+                        "startColumn": 1,
+                        "endLine": 2,
+                        "endColumn": 8
+                      }
+                    }
+                  }
+                ],
+                "relatedLocations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "openapi.yaml"
+                      },
+                      "region": {
+                        "startLine": 3,
+                        "startColumn": 9,
+                        "endLine": 3,
+                        "endColumn": 18
+                      }
+                    },
+                    "message": {
+                      "text": "Referenced from here."
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+      "
+    `);
+  });
+
+  it('should report files as relative paths or remote URLs in sarif format', () => {
+    const problems = [
+      resolve('café menu/#1 100%.yaml'),
+      resolve('../shared/openapi.yaml'),
+      pathToFileURL(resolve('openapi.yaml')).href,
+      'https://example.com/café menu.yaml',
+    ].map((absoluteRef) => ({
+      ruleId: 'other-rule',
+      message: 'message',
+      severity: 'warn' as const,
+      location: [
+        {
+          source: { absoluteRef } as Source,
+          start: { line: 1, col: 2 },
+          end: { line: 3, col: 4 },
+        } as LocationObject,
+      ],
+      suggest: [],
+    }));
+
+    formatProblems(problems, {
+      format: 'sarif',
+      version: '1.0.0',
+      totals: getTotals(problems),
+    });
+
+    const [{ tool, results }] = JSON.parse(output).runs;
+    expect(tool.driver.rules).toEqual([{ id: 'other-rule' }]);
+    expect(results).toMatchObject(
+      [
+        'caf%C3%A9%20menu/%231%20100%25.yaml',
+        '../shared/openapi.yaml',
+        'openapi.yaml',
+        'https://example.com/caf%C3%A9%20menu.yaml',
+      ].map((uri) => ({
+        level: 'warning',
+        locations: [{ physicalLocation: { artifactLocation: { uri } } }],
+      }))
+    );
+  });
+
+  it('should omit the region in sarif format when the parser reports no line', () => {
+    const problems: NormalizedProblem[] = [
+      {
+        ruleId: 'no-unresolved-refs',
+        message: 'Failed to parse',
+        severity: 'error',
+        location: [
+          {
+            source: { absoluteRef: 'broken.yaml' } as Source,
+            pointer: undefined,
+            start: { line: NaN, col: NaN },
+          },
+        ],
+        suggest: [],
+      },
+      {
+        ruleId: 'no-unresolved-refs',
+        message: "Can't resolve $ref",
+        severity: 'error',
+        reference: 'https://redocly.com/docs/cli/rules/oas/no-unresolved-refs',
+        location: [
+          {
+            source: { absoluteRef: 'openapi.yaml' } as Source,
+            pointer: undefined,
+            start: { line: 7, col: 5 },
+          },
+        ],
+        suggest: [],
+      },
+    ];
+
+    formatProblems(problems, {
+      format: 'sarif',
+      version: '1.0.0',
+      totals: getTotals(problems),
+    });
+
+    const [{ tool, results }] = JSON.parse(output).runs;
+    expect(tool.driver.rules).toEqual([
+      {
+        id: 'no-unresolved-refs',
+        helpUri: 'https://redocly.com/docs/cli/rules/oas/no-unresolved-refs',
+      },
+    ]);
+    expect(results).toMatchObject([
+      { locations: [{ physicalLocation: { artifactLocation: { uri: 'broken.yaml' } } }] },
+      { locations: [{ physicalLocation: { region: { startLine: 7, startColumn: 5 } } }] },
+    ]);
+    expect(results[0].locations[0].physicalLocation).not.toHaveProperty('region');
+  });
+
+  it.each([
+    ['there are no problems', []],
+    ['all problems are ignored', [{ ...problems[0], ignored: true }]],
+  ])('should emit a valid empty report in sarif format when %s', (_, problems) => {
+    formatProblems(problems, {
+      format: 'sarif',
+      version: '1.0.0',
+      totals: getTotals(problems),
+    });
+
+    const [{ tool, results }] = JSON.parse(output).runs;
+    expect(tool.driver.rules).toEqual([]);
+    expect(results).toEqual([]);
   });
 });

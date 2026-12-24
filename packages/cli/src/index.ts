@@ -580,6 +580,7 @@ cli
               'markdown',
               'github-actions',
               'junit',
+              'sarif',
             ] as ReadonlyArray<OutputFormat>,
             default: 'codeframe' as OutputFormat,
           },
